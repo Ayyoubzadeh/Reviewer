@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Article Analysis - Ollama GPT-OSS</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 30px;
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+        .section {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        .section h2 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        .progress-bar-container {
+            background: #e0e0e0;
+            border-radius: 10px;
+            height: 30px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-bar {
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+        .status-summary {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .status-item {
+            flex: 1;
+            min-width: 150px;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .status-include {
+            background: #d4edda;
+            color: #155724;
+            border: 2px solid #28a745;
+        }
+        .status-maybe {
+            background: #fff3cd;
+            color: #856404;
+            border: 2px solid #ffc107;
+        }
+        .status-exclude {
+            background: #f8d7da;
+            color: #721c24;
+            border: 2px solid #dc3545;
+        }
+        .article-info {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+        .article-info label {
+            font-weight: bold;
+            color: #555;
+            display: block;
+            margin-bottom: 5px;
+        }
+        .article-info div {
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            min-height: 50px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .status-badge.include {
+            background: #28a745;
+            color: white;
+        }
+        .status-badge.maybe {
+            background: #ffc107;
+            color: #333;
+        }
+        .status-badge.exclude {
+            background: #dc3545;
+            color: white;
+        }
+        .status-badge.processing {
+            background: #17a2b8;
+            color: white;
+        }
+        .status-badge.error {
+            background: #6c757d;
+            color: white;
+        }
+        .buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        button {
+            padding: 12px 30px;
+            font-size: 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .btn-start {
+            background: #28a745;
+            color: white;
+        }
+        .btn-start:hover:not(:disabled) {
+            background: #218838;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.3);
+        }
+        .btn-stop {
+            background: #dc3545;
+            color: white;
+        }
+        .btn-stop:hover:not(:disabled) {
+            background: #c82333;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(220, 53, 69, 0.3);
+        }
+        .message {
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .message.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .log-container {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .log-entry {
+            margin: 3px 0;
+            padding: 2px 0;
+        }
+        .log-entry.processing {
+            color: #4ec9b0;
+        }
+        .log-entry.completed {
+            color: #4ec9b0;
+        }
+        .log-entry.skipped {
+            color: #ce9178;
+        }
+        .log-entry.error {
+            color: #f48771;
+        }
+        .log-entry.info {
+            color: #569cd6;
+        }
+        .detailed-reason-item {
+            background: white;
+            border-right: 4px solid #667eea;
+            border-left: none;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            direction: rtl;
+            text-align: right;
+        }
+        .detailed-reason-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #e0e0e0;
+            direction: rtl;
+            flex-direction: row-reverse;
+        }
+        .detailed-reason-title {
+            font-weight: bold;
+            color: #333;
+            font-size: 14px;
+            flex: 1;
+            text-align: right;
+        }
+        .detailed-reason-meta {
+            font-size: 12px;
+            color: #666;
+            margin-right: 10px;
+            margin-left: 0;
+            direction: ltr;
+            text-align: left;
+        }
+        .detailed-reason-content {
+            color: #555;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            text-align: right;
+            direction: rtl;
+        }
+        .detailed-reason-status {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-right: 10px;
+            margin-left: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Article Analysis using Ollama GPT-OSS</h1>
+        
+        <div id="message" class="message" style="display: none;"></div>
+        
+        <div class="section">
+            <h2>Progress</h2>
+            <div id="progress-text">Ready to start</div>
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progress-bar">0%</div>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>Status Summary</h2>
+            <div class="status-summary">
+                <div class="status-item status-include">
+                    Include: <span id="count-include">0</span>
+                </div>
+                <div class="status-item status-maybe">
+                    Maybe: <span id="count-maybe">0</span>
+                </div>
+                <div class="status-item status-exclude">
+                    Exclude: <span id="count-exclude">0</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>Current Article</h2>
+            <div class="article-info">
+                <label>Title:</label>
+                <div id="article-title">-</div>
+            </div>
+            <div class="article-info">
+                <label>Status:</label>
+                <div><span id="article-status" class="status-badge">-</span></div>
+            </div>
+            <div class="article-info">
+                <label>Abstract:</label>
+                <div id="article-abstract">-</div>
+            </div>
+            <div class="article-info">
+                <label>Detailed Reason:</label>
+                <div id="article-reason">-</div>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>Activity Log</h2>
+            <div class="log-container" id="log-container">
+                <div class="log-entry info">Ready to start analysis...</div>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>Previous Detailed Reasons</h2>
+            <div id="detailed-reasons-container" style="max-height: 400px; overflow-y: auto;">
+                <div style="padding: 10px; color: #666; font-style: italic;">No articles processed yet...</div>
+            </div>
+        </div>
+        
+        <div class="buttons">
+            <button id="btn-start" class="btn-start" onclick="startAnalysis()">Start Analysis</button>
+            <button id="btn-stop" class="btn-stop" onclick="stopAnalysis()" disabled>Stop Analysis</button>
+        </div>
+    </div>
+    
+    <script>
+        let statusInterval = null;
+        let needsConfirmation = false;
+        
+        function showMessage(text, type) {
+            const msgDiv = document.getElementById('message');
+            msgDiv.textContent = text;
+            msgDiv.className = `message ${type}`;
+            msgDiv.style.display = 'block';
+            setTimeout(() => {
+                msgDiv.style.display = 'none';
+            }, 5000);
+        }
+        
+        function updateStatus() {
+            fetch('/api/status')
+                .then(response => response.json())
+                .then(data => {
+                    // Update progress
+                    const total = data.total_articles || 0;
+                    const current = data.current_index || 0;
+                    const progress = total > 0 ? (current / total * 100) : 0;
+                    
+                    document.getElementById('progress-text').textContent = 
+                        total > 0 ? `Processing: ${current}/${total} articles` : 'Ready to start';
+                    document.getElementById('progress-bar').style.width = progress + '%';
+                    document.getElementById('progress-bar').textContent = Math.round(progress) + '%';
+                    
+                    // Update status counts
+                    document.getElementById('count-include').textContent = data.status_counts.Include || 0;
+                    document.getElementById('count-maybe').textContent = data.status_counts.Maybe || 0;
+                    document.getElementById('count-exclude').textContent = data.status_counts.Exclude || 0;
+                    
+                    // Update current article
+                    const article = data.current_article || {};
+                    document.getElementById('article-title').textContent = article.title || '-';
+                    
+                    const statusEl = document.getElementById('article-status');
+                    const status = article.status || '-';
+                    statusEl.textContent = status;
+                    statusEl.className = 'status-badge ' + (status.toLowerCase().replace('...', ''));
+                    
+                    document.getElementById('article-abstract').textContent = article.abstract || '-';
+                    
+                    let reasonText = article.detailed_reason || '-';
+                    if (article.reason && article.status === 'Exclude') {
+                        reasonText = article.reason + '\n\n' + reasonText;
+                    }
+                    document.getElementById('article-reason').textContent = reasonText;
+                    
+                    // Update buttons
+                    document.getElementById('btn-start').disabled = data.is_running;
+                    document.getElementById('btn-stop').disabled = !data.is_running;
+                    
+                    // Show message if any
+                    if (data.message) {
+                        const msgType = data.message.includes('error') || data.message.includes('Error') ? 'error' : 
+                                      data.message.includes('Complete') ? 'success' : 'info';
+                        showMessage(data.message, msgType);
+                    }
+                    
+                    // Update log incrementally
+                    if (data.log && data.log.length > 0) {
+                        const logContainer = document.getElementById('log-container');
+                        const currentLog = Array.from(logContainer.children).map(el => el.textContent);
+                        const newEntries = data.log.filter(entry => !currentLog.includes(entry));
+                        
+                        newEntries.forEach(entry => {
+                            const logEntry = document.createElement('div');
+                            logEntry.className = 'log-entry';
+                            
+                            // Determine log entry type and color
+                            if (entry.includes('PROCESSING') || entry.includes('COMPLETED')) {
+                                logEntry.className += ' completed';
+                            } else if (entry.includes('SKIPPED')) {
+                                logEntry.className += ' skipped';
+                            } else if (entry.includes('ERROR')) {
+                                logEntry.className += ' error';
+                            } else {
+                                logEntry.className += ' info';
+                            }
+                            
+                            logEntry.textContent = entry;
+                            logContainer.appendChild(logEntry);
+                            
+                            // Keep only last 100 entries
+                            while (logContainer.children.length > 100) {
+                                logContainer.removeChild(logContainer.firstChild);
+                            }
+                        });
+                        
+                        // Auto-scroll to bottom
+                        logContainer.scrollTop = logContainer.scrollHeight;
+                    }
+                    
+                    // Update detailed reasons history
+                    if (data.detailed_reasons_history && data.detailed_reasons_history.length > 0) {
+                        const reasonsContainer = document.getElementById('detailed-reasons-container');
+                        const currentIds = Array.from(reasonsContainer.children)
+                            .map(el => el.getAttribute('data-id'))
+                            .filter(id => id !== null);
+                        
+                        // Add new entries
+                        data.detailed_reasons_history.forEach((item, idx) => {
+                            const itemId = `${item.index}-${item.timestamp}`;
+                            if (!currentIds.includes(itemId)) {
+                                const reasonDiv = document.createElement('div');
+                                reasonDiv.className = 'detailed-reason-item';
+                                reasonDiv.setAttribute('data-id', itemId);
+                                
+                                const statusClass = item.status.toLowerCase().replace('...', '');
+                                const statusColor = item.status === 'Include' ? '#28a745' : 
+                                                   item.status === 'Maybe' ? '#ffc107' : 
+                                                   item.status === 'Exclude' ? '#dc3545' : '#6c757d';
+                                
+                                reasonDiv.innerHTML = `
+                                    <div class="detailed-reason-header">
+                                        <div class="detailed-reason-title">${item.title}</div>
+                                        <div class="detailed-reason-meta">
+                                            <span style="margin-right: 10px;">[${item.index}/${item.total}] ${item.timestamp}</span>
+                                            <span class="detailed-reason-status" style="background: ${statusColor}; color: white;">${item.status}</span>
+                                        </div>
+                                    </div>
+                                    <div class="detailed-reason-content">${item.detailed_reason || 'No detailed reason available'}</div>
+                                `;
+                                
+                                reasonsContainer.insertBefore(reasonDiv, reasonsContainer.firstChild);
+                            }
+                        });
+                        
+                        // Keep only last 20 entries
+                        while (reasonsContainer.children.length > 20) {
+                            reasonsContainer.removeChild(reasonsContainer.lastChild);
+                        }
+                        
+                        // Update empty message
+                        if (reasonsContainer.children.length > 0 && reasonsContainer.firstChild.textContent.includes('No articles')) {
+                            reasonsContainer.removeChild(reasonsContainer.firstChild);
+                        }
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching status:', error);
+                });
+        }
+        
+        function startAnalysis() {
+            // Check if we need to resume
+            const resume = confirm('Resume from previous analysis? (Click OK to resume, Cancel to start fresh)');
+            
+            fetch('/api/start', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({resume: resume, continue_anyway: false})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showMessage(data.message || 'Analysis started', 'success');
+                    if (!statusInterval) {
+                        statusInterval = setInterval(updateStatus, 500);
+                    }
+                } else {
+                    if (data.need_confirmation) {
+                        if (confirm(data.message + '\n\nContinue anyway?')) {
+                            fetch('/api/start', {
+                                method: 'POST',
+                                headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify({resume: resume, continue_anyway: true})
+                            })
+                            .then(response => response.json())
+                            .then(data => {
+                                if (data.success) {
+                                    showMessage('Analysis started', 'success');
+                                    if (!statusInterval) {
+                                        statusInterval = setInterval(updateStatus, 500);
+                                    }
+                                } else {
+                                    showMessage(data.message, 'error');
+                                }
+                            });
+                        }
+                    } else {
+                        showMessage(data.message, 'error');
+                    }
+                }
+            })
+            .catch(error => {
+                showMessage('Error starting analysis: ' + error, 'error');
+            });
+        }
+        
+        function stopAnalysis() {
+            fetch('/api/stop', {method: 'POST'})
+                .then(response => response.json())
+                .then(data => {
+                    showMessage(data.message || 'Analysis stopped', 'info');
+                    if (statusInterval) {
+                        clearInterval(statusInterval);
+                        statusInterval = null;
+                    }
+                })
+                .catch(error => {
+                    showMessage('Error stopping analysis: ' + error, 'error');
+                });
+        }
+        
+        // Start polling for status
+        updateStatus();
+        statusInterval = setInterval(updateStatus, 1000);
+    </script>
+</body>
+</html>
+
